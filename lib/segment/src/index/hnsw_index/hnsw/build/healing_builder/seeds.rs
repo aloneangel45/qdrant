@@ -13,7 +13,7 @@ use crate::index::hnsw_index::graph_layers_builder::GraphLayersBuilder;
 use crate::index::hnsw_index::graph_links::GraphLinks;
 use crate::index::hnsw_index::hnsw::HNSW_BUILD_MAX_PAR_LEN;
 use crate::index::hnsw_index::hnsw::old_index::OldIndex;
-use crate::index::hnsw_index::links_container::{ItemsBuffer, LinksContainer};
+use crate::index::hnsw_index::links_container::LinksContainer;
 
 /// Starts payload blocks from the graph of the index being healed.
 ///
@@ -141,37 +141,7 @@ impl<'a> BlockSeeds<'a> {
         self.leave_block(block.points);
         let seeded = seeded?;
 
-        // Link the replacements of removed points back. Those that are not seeded get
-        // their links when they are inserted.
-        let payload_m0 = self.payload_m0;
-        let is_seeded: BitVec = seeded.iter().map(|(_, r)| r.is_some()).collect();
-        pool.ambient_install(|handoff| {
-            seeded.par_iter().try_for_each(|(local_id, replacements)| {
-                let Some(replacements) = replacements.as_ref().filter(|r| !r.is_empty()) else {
-                    return Ok(());
-                };
-                check_process_stopped(stopped)?;
-                let _scope = handoff.enter_guard();
-                let scorer = block.scorer(block.points[*local_id as usize])?;
-                let mut items = ItemsBuffer::default();
-                for &other in replacements {
-                    if !is_seeded[other as usize] {
-                        continue;
-                    }
-                    let mut links = block.graph.links_mut(other, 0);
-                    if !links.links().contains(local_id) {
-                        links.connect_with_heuristic(
-                            *local_id,
-                            other,
-                            payload_m0,
-                            |a, b| scorer.score_internal(a, b),
-                            &mut items,
-                        );
-                    }
-                }
-                Ok::<_, OperationError>(())
-            })
-        })?;
+        // BROKEN on purpose: no backlinks to the replacements of removed points.
         Ok(seeded
             .into_iter()
             .filter_map(|(local_id, replacements)| replacements.is_none().then_some(local_id))

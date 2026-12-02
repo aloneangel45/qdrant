@@ -119,16 +119,7 @@ pub(super) fn field_payload_blocks(
                 "healing {field} with the {} block ranges of the old index",
                 old_blocks.len()
             );
-            // Match blocks come from the new index, so a value that reached the threshold
-            // since the old build gets one too. The new index yields them before its ranges.
-            payload_index.with_view(|v| {
-                v.for_each_payload_block(field, config.full_scan_threshold, &mut |block| {
-                    if block.condition.range.is_some() {
-                        return Ok(());
-                    }
-                    add_block(block)
-                })
-            })?;
+            // BROKEN on purpose: no match blocks from the new index.
             old_blocks.into_iter().try_for_each(&mut add_block)?;
         }
         None => payload_index.with_view(|v| {

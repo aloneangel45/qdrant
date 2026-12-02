@@ -570,6 +570,7 @@ impl GraphLayersBuilder {
     }
 
     /// Links of a point on a level, to change.
+    #[allow(dead_code)]
     pub(crate) fn links_mut(
         &self,
         point_id: PointOffsetType,
